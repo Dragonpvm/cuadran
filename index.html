@@ -236,7 +236,7 @@
         : myFirebaseConfig;
       const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
-      db = getFirestore(app);
+      db = getFirestore(app, 'cuadran');
       cloudReady = true;
 
       onAuthStateChanged(auth, async (user) => {
