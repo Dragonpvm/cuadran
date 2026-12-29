@@ -215,6 +215,12 @@
       getDoc
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cuadran-app';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudReady = false;
+
     const myFirebaseConfig = {
       apiKey: "AIzaSyAUhwMHxnRL8RAw2fFleRQL3BxgT8YQCjo",
       authDomain: "cuadran-38555.firebaseapp.com",
@@ -224,14 +230,11 @@
       appId: "1:222995494055:web:b07c6396ef6b744ed0d782"
     };
 
-    const appId = 'cuadran-app';
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let cloudReady = false;
-
     try {
-      const app = initializeApp(myFirebaseConfig);
+      const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+        ? JSON.parse(__firebase_config)
+        : myFirebaseConfig;
+      const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
       db = getFirestore(app);
       cloudReady = true;
@@ -246,7 +249,7 @@
         }
       });
     } catch (e) {
-      console.warn('Error al iniciar Firebase, usando modo local.', e);
+      console.warn('Sin configuración en la nube, usando modo local.', e);
     }
 
     window.cloudAuth = {
@@ -339,7 +342,7 @@
     let toastTimer = null;
     let authMode = 'login';
     let activeUid = null;
-    let cloudLoaded = false; // Evita sobrescribir Firestore antes de terminar la carga inicial
+    let cloudLoaded = false;
 
     /* =====================================================================
        Control de Login / Registro y Sincronización
@@ -479,6 +482,7 @@
     };
 
     window.loadFromCloud = async (uid) => {
+      cloudLoaded = false;
       try {
         const remote = await window.cloudAuth.loadData(uid);
         if (remote && remote.v === 2) {
@@ -488,18 +492,16 @@
           if (!Array.isArray(S.savings)) S.savings = [];
           if (!S.saveGoal || typeof S.saveGoal !== 'object') S.saveGoal = {};
           try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-          toast('Datos sincronizados');
+          cloudLoaded = true;
+          render();
+          toast('Datos cargados desde la nube');
         } else {
-          // Si es una cuenta nueva en la nube, guardar el estado actual por primera vez
+          cloudLoaded = true;
           await window.cloudAuth.saveData(uid, S);
         }
-        cloudLoaded = true;
-        render();
       } catch (e) {
-        console.error('Error cargando de Firestore:', e);
-        toast('Error al cargar datos de la nube');
-        cloudLoaded = true;
-        render();
+        console.error('Error al cargar datos de la nube:', e);
+        toast('Error nube: ' + (e?.code || e?.message || 'desconocido'));
       }
     };
 
@@ -570,9 +572,7 @@
         toast('No se pudo guardar en este dispositivo');
       }
       if (cloudLoaded && activeUid && window.cloudAuth?.isReady() && !String(activeUid).startsWith('local_')) {
-        window.cloudAuth.saveData(activeUid, S).catch(() => {
-          toast('No se pudo sincronizar con la nube');
-        });
+        window.cloudAuth.saveData(activeUid, S).catch(() => {});
       }
       if (draw) render();
     }
