@@ -223,24 +223,33 @@
     let currentUser = null;
     let cloudReady = false;
 
-    try {
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        cloudReady = true;
+    const myFirebaseConfig = {
+      apiKey: "AIzaSyAUhwMHxnRL8RAw2fFleRQL3BxgT8YQCjo",
+      authDomain: "cuadran-38555.firebaseapp.com",
+      projectId: "cuadran-38555",
+      storageBucket: "cuadran-38555.firebasestorage.app",
+      messagingSenderId: "222995494055",
+      appId: "1:222995494055:web:b07c6396ef6b744ed0d782"
+    };
 
-        onAuthStateChanged(auth, async (user) => {
-          currentUser = user;
-          if (user) {
-            window.onCloudUserReady?.(user);
-            await window.loadFromCloud?.(user.uid);
-          } else {
-            window.onCloudUserSignedOut?.();
-          }
-        });
-      }
+    try {
+      const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+        ? JSON.parse(__firebase_config)
+        : myFirebaseConfig;
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      cloudReady = true;
+
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        if (user) {
+          window.onCloudUserReady?.(user);
+          await window.loadFromCloud?.(user.uid);
+        } else {
+          window.onCloudUserSignedOut?.();
+        }
+      });
     } catch (e) {
       console.warn('Sin configuración en la nube, usando modo local.', e);
     }
