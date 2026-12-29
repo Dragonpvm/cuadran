@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0e1b1d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cuadran">
+  <title>Cuadran</title>
+  <!-- Google Fonts: Figtree -->
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0e1b1d;
+      --card: #172a2d;
+      --line: #2b4347;
+      --txt: #e8f1ef;
+      --mut: #91aaa8;
+      --ok: #4fd1a5;
+      --pend: #f2b84b;
+      --bad: #f0706a;
+      color-scheme: dark;
+    }
+    .light {
+      --bg: #f2f6f6;
+      --card: #ffffff;
+      --line: #d5e2e1;
+      --txt: #12282b;
+      --mut: #587372;
+      --ok: #0f8a66;
+      --pend: #a86b00;
+      --bad: #c23b35;
+      color-scheme: light;
+    }
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      font-family: 'Figtree', system-ui, -apple-system, sans-serif;
+      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+    .mut { color: var(--mut); }
+    .ok { color: var(--ok); }
+    .pend { color: var(--pend); }
+    .bad { color: var(--bad); }
+    .btn {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.45rem 0.75rem;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.1s, background-color 0.15s;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:hover { opacity: 0.9; }
+    .pri {
+      background: var(--ok);
+      color: var(--bg);
+      border-color: var(--ok);
+    }
+    .btn-bad {
+      background: transparent;
+      color: var(--bad);
+      border-color: var(--bad);
+    }
+    h2 {
+      font-weight: 800;
+      font-size: 1.08rem;
+    }
+    input, select {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.55rem 0.7rem;
+      width: 100%;
+      color: var(--txt);
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--ok);
+    }
+    progress {
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--line);
+    }
+    progress::-webkit-progress-bar {
+      background: var(--bg);
+      border-radius: 9999px;
+    }
+    progress::-webkit-progress-value {
+      background: var(--ok);
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+    progress::-moz-progress-bar {
+      background: var(--ok);
+      border-radius: 9999px;
+    }
+    dialog {
+      background: var(--card);
+      color: var(--txt);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      width: min(92vw, 26rem);
+      padding: 1.25rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(2px);
+    }
+    #toast {
+      background: var(--card);
+      color: var(--txt);
+      border: 1px solid var(--ok);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- Pantalla de Login / Registro (se oculta al iniciar sesión) -->
+  <div id="authScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: var(--bg)">
+    <div class="card w-full max-w-sm space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-2xl font-extrabold" style="background: var(--ok); color: var(--bg)">$</div>
+        <h1 class="text-2xl font-extrabold tracking-tight" id="brandName">Cuadran</h1>
+        <p class="text-xs mut">Tu centro de gastos, deudas, ahorros e inversiones sincronizado en la nube.</p>
+      </div>
+
+      <div id="authError" class="hidden text-xs p-2.5 rounded-xl border font-medium" style="border-color: var(--bad); color: var(--bad); background: rgba(240,112,106,0.1)"></div>
+
+      <form id="authForm" class="space-y-3" onsubmit="handleAuthSubmit(event)">
+        <label class="block text-xs mut">Correo electrónico
+          <input id="authEmail" type="email" required placeholder="tu@correo.com" class="mt-1">
+        </label>
+        <label class="block text-xs mut">Contraseña
+          <input id="authPass" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="mt-1">
+        </label>
+        <button id="authSubmitBtn" type="submit" class="btn pri w-full py-2.5 text-sm">Iniciar sesión</button>
+      </form>
+
+      <div class="flex items-center justify-between text-xs pt-1 border-t border-[var(--line)]">
+        <button type="button" id="authToggleBtn" class="mut hover:underline" onclick="toggleAuthMode()">¿No tienes cuenta? Regístrate</button>
+        <button type="button" class="mut hover:underline" onclick="enterGuestMode()">Usar sin cuenta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabecera superior con marca, selector de mes, moneda activa y botón de tema -->
+  <header class="max-w-3xl mx-auto px-4 flex flex-wrap gap-2 items-center" style="padding-top: calc(1rem + env(safe-area-inset-top))">
+    <div class="w-full flex items-center justify-between mb-1">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center text-sm font-extrabold" style="background: var(--ok); color: var(--bg)">$</span>
+        <span class="font-extrabold text-sm tracking-tight">Cuadran</span>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="userBadge" class="mut truncate max-w-[150px]">Modo local</span>
+        <button id="logoutBtn" class="btn !py-1 !px-2 text-xs hidden" onclick="logoutUser()">Salir</button>
+      </div>
+    </div>
+    <button class="btn" onclick="go(-1)" aria-label="Mes anterior">‹</button>
+    <input type="month" id="month" class="!w-40 text-sm font-semibold" onchange="if(this.value){M=this.value;render()}">
+    <button class="btn" onclick="go(1)" aria-label="Mes siguiente">›</button>
+    <select id="view" class="!w-24 ml-auto text-sm font-bold" aria-label="Moneda activa" onchange="V=this.value;render()"></select>
+    <button class="btn text-base leading-none" onclick="S.light=!S.light;save()" aria-label="Cambiar tema" title="Cambiar modo oscuro / claro">◐</button>
+  </header>
+
+  <!-- Contenedor principal dinámico -->
+  <main id="app" class="max-w-3xl mx-auto p-4 space-y-3"></main>
+
+  <!-- Botón flotante (+) para agregar registros rápidos -->
+  <button class="btn pri fixed right-4 text-3xl leading-none !rounded-full w-14 h-14 z-10 shadow-lg flex items-center justify-center"
+          style="bottom: calc(5.2rem + env(safe-area-inset-bottom))"
+          onclick="add()" aria-label="Agregar">+</button>
+
+  <!-- Barra de navegación inferior con 5 pestañas -->
+  <nav id="nav" class="fixed bottom-0 inset-x-0 flex justify-center gap-1.5 p-2 text-xs sm:text-sm z-20"
+       style="background: var(--card); border-top: 1px solid var(--line); padding-bottom: calc(0.55rem + env(safe-area-inset-bottom))"></nav>
+
+  <!-- Modal reutilizable para formularios y confirmaciones -->
+  <dialog id="dlg"></dialog>
+
+  <!-- Notificación Toast (reemplaza alert()) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-sm font-semibold opacity-0 pointer-events-none transition-all duration-200 -translate-y-2"></div>
+
+  <!-- Sincronización en la nube (Firebase Auth + Firestore) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      signInWithCustomToken,
+      signInAnonymously
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cuadran-app';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudReady = false;
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        cloudReady = true;
+
+        onAuthStateChanged(auth, async (user) => {
+          currentUser = user;
+          if (user) {
+            window.onCloudUserReady?.(user);
+            await window.loadFromCloud?.(user.uid);
+          } else {
+            window.onCloudUserSignedOut?.();
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Sin configuración en la nube, usando modo local.', e);
+    }
+
+    window.cloudAuth = {
+      isReady: () => cloudReady,
+      async login(email, pass) {
+        if (!cloudReady) throw new Error('Configuración en la nube no disponible en este entorno.');
+        const res = await signInWithEmailAndPassword(auth, email, pass);
+        return res.user;
+      },
+      async register(email, pass) {
+        if (!cloudReady) throw new Error('Configuración en la nube no disponible en este entorno.');
+        const res = await createUserWithEmailAndPassword(auth, email, pass);
+        return res.user;
+      },
+      async logout() {
+        if (cloudReady && auth) await signOut(auth);
+      },
+      async saveData(uid, data) {
+        if (!cloudReady || !db || !uid) return;
+        const ref = doc(db, 'artifacts', appId, 'users', uid, 'state', 'main');
+        await setDoc(ref, { payload: JSON.stringify(data), updatedAt: Date.now() });
+      },
+      async loadData(uid) {
+        if (!cloudReady || !db || !uid) return null;
+        const ref = doc(db, 'artifacts', appId, 'users', uid, 'state', 'main');
+        const snap = await getDoc(ref);
+        if (snap.exists() && snap.data()?.payload) {
+          return JSON.parse(snap.data().payload);
+        }
+        return null;
+      }
+    };
+  </script>
+
+  <script>
+    /* =====================================================================
+       Utilidades generales y estado de la aplicación
+       ===================================================================== */
+    const KEY = 'misfinanzas.v2';
+    const $ = id => document.getElementById(id);
+    const uid = () => Math.random().toString(36).slice(2, 10);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const ym = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const shift = (m, n) => {
+      const [y, x] = m.split('-');
+      return ym(new Date(Number(y), Number(x) - 1 + n, 1));
+    };
+    const NOW = ym(new Date());
+    const TODAY = NOW + '-' + String(new Date().getDate()).padStart(2, '0');
+    const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+    const sum = (a, f) => r2(a.reduce((t, x) => t + Number(f(x) || 0), 0));
+
+    // Estado inicial COMPLETAMENTE EN BLANCO (sin registros de ejemplo)
+    const blank = () => ({
+      v: 2,
+      light: false,
+      cur: ['USD', 'USDT', 'EUR', 'Bs.'],
+      cats: ['Mercado', 'Manutención', 'Universidad', 'Internet', 'Servicios', 'Transporte', 'Entretenimiento', 'Otros'],
+      tpl: [],
+      incTpl: [],
+      months: {},
+      debts: [],
+      inv: [],
+      invVal: {},
+      init: {},
+      goals: [],
+      transfers: [],
+      savings: [],
+      saveGoal: {}
+    });
+
+    let S;
+    try {
+      S = JSON.parse(localStorage.getItem(KEY));
+    } catch (e) {
+      S = null;
+    }
+    S = (S && S.v === 2) ? S : blank();
+    if (!Array.isArray(S.incTpl)) S.incTpl = [];
+    if (!Array.isArray(S.transfers)) S.transfers = [];
+    if (!Array.isArray(S.savings)) S.savings = [];
+    if (!S.saveGoal || typeof S.saveGoal !== 'object') S.saveGoal = {};
+    let M = NOW; // Mes activo seleccionado (YYYY-MM)
+    let V = 'ALL'; // Vista Global "Todas" como principal y predeterminada
+    let TAB = 'mes';
+    let FILTER = 'Pendientes';
+    let Q = '';
+    let ADJ = 0;
+    let charts = [];
+    let toastTimer = null;
+    let authMode = 'login';
+    let activeUid = null;
+
+    /* =====================================================================
+       Control de Login / Registro y Sincronización
+       ===================================================================== */
+    function toggleAuthMode() {
+      authMode = authMode === 'login' ? 'register' : 'login';
+      $('authSubmitBtn').textContent = authMode === 'login' ? 'Iniciar sesión' : 'Crear cuenta';
+      $('authToggleBtn').textContent = authMode === 'login'
+        ? '¿No tienes cuenta? Regístrate'
+        : '¿Ya tienes cuenta? Inicia sesión';
+      $('authError').classList.add('hidden');
+    }
+
+    function showAuthError(msg) {
+      const el = $('authError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = $('authEmail').value.trim();
+      const pass = $('authPass').value;
+      $('authError').classList.add('hidden');
+
+      if (!window.cloudAuth?.isReady()) {
+        // Si no hay nube activa en el preview, simulamos sesión local con ese correo
+        activeUid = 'local_' + email.toLowerCase();
+        $('userBadge').textContent = email;
+        $('logoutBtn').classList.remove('hidden');
+        $('authScreen').classList.add('hidden');
+        toast('Sesión local iniciada como ' + email);
+        return;
+      }
+
+      try {
+        $('authSubmitBtn').disabled = true;
+        if (authMode === 'login') {
+          await window.cloudAuth.login(email, pass);
+          toast('Sesión iniciada');
+        } else {
+          await window.cloudAuth.register(email, pass);
+          toast('Cuenta creada correctamente');
+        }
+      } catch (err) {
+        showAuthError(err?.message || 'Error al autenticar');
+      } finally {
+        $('authSubmitBtn').disabled = false;
+      }
+    }
+
+    function enterGuestMode() {
+      activeUid = null;
+      $('userBadge').textContent = 'Modo local';
+      $('logoutBtn').classList.remove('hidden');
+      $('authScreen').classList.add('hidden');
+    }
+
+    async function logoutUser() {
+      if (window.cloudAuth?.isReady()) {
+        await window.cloudAuth.logout();
+      }
+      activeUid = null;
+      $('userBadge').textContent = 'Modo local';
+      $('logoutBtn').classList.add('hidden');
+      $('authScreen').classList.remove('hidden');
+      toast('Sesión cerrada');
+    }
+
+    window.onCloudUserReady = (user) => {
+      activeUid = user.uid;
+      $('userBadge').textContent = user.email || 'Sincronizado';
+      $('logoutBtn').classList.remove('hidden');
+      $('authScreen').classList.add('hidden');
+    };
+
+    window.onCloudUserSignedOut = () => {
+      activeUid = null;
+      $('authScreen').classList.remove('hidden');
+      $('logoutBtn').classList.add('hidden');
+    };
+
+    window.loadFromCloud = async (uid) => {
+      const remote = await window.cloudAuth.loadData(uid);
+      if (remote && remote.v === 2) {
+        S = remote;
+        if (!Array.isArray(S.incTpl)) S.incTpl = [];
+        if (!Array.isArray(S.transfers)) S.transfers = [];
+        if (!Array.isArray(S.savings)) S.savings = [];
+        if (!S.saveGoal || typeof S.saveGoal !== 'object') S.saveGoal = {};
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        render();
+        toast('Datos cargados desde la nube');
+      } else {
+        await window.cloudAuth.saveData(uid, S);
+      }
+    };
+
+    // Notificación flotante (reemplaza alert)
+    function toast(msg) {
+      const el = $('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'pointer-events-none', '-translate-y-2');
+      }, 2600);
+    }
+
+    // Obtener o crear un mes
+    const month = m => {
+      if (!S.months[m]) S.months[m] = { items: [], inc: [], del: [], delInc: [] };
+      if (!Array.isArray(S.months[m].delInc)) S.months[m].delInc = [];
+      return S.months[m];
+    };
+
+    // Generar automáticamente gastos e ingresos fijos en estado pendiente para el mes indicado
+    function fill(m) {
+      const d = month(m);
+      S.tpl.forEach(t => {
+        if (m >= t.from && !d.del.includes(t.id) && !d.items.some(i => i.tpl === t.id)) {
+          d.items.push({
+            id: uid(),
+            tpl: t.id,
+            name: t.name,
+            amt: t.amt,
+            cur: t.cur,
+            cat: t.cat,
+            day: t.day,
+            paid: false
+          });
+        }
+      });
+      S.incTpl.forEach(t => {
+        if (m >= t.from && !d.delInc.includes(t.id) && !d.inc.some(i => i.tpl === t.id)) {
+          d.inc.push({
+            id: uid(),
+            tpl: t.id,
+            name: t.name,
+            amt: t.amt,
+            cur: t.cur,
+            day: t.day,
+            paid: false
+          });
+        }
+      });
+    }
+
+    // Guardar automáticamente en localStorage y volver a renderizar
+    function save(draw = true) {
+      const starts = [...S.tpl, ...S.incTpl].map(t => t.from).sort();
+      const firstTplMonth = starts[0] || NOW;
+      for (let m = firstTplMonth; m <= NOW; m = shift(m, 1)) {
+        fill(m);
+      }
+      try {
+        localStorage.setItem(KEY, JSON.stringify(S));
+      } catch (e) {
+        toast('No se pudo guardar en este dispositivo');
+      }
+      if (activeUid && window.cloudAuth?.isReady() && !String(activeUid).startsWith('local_')) {
+        window.cloudAuth.saveData(activeUid, S).catch(() => {});
+      }
+      if (draw) render();
+    }
+
+    /* =====================================================================
+       Cálculos financieros por moneda (sin tasas de cambio)
+       ===================================================================== */
+    const fmt = (n, c = (V === 'ALL' ? S.cur[0] : V)) =>
+      Number(n || 0).toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + c;
+
+    function totals(m, c = (V === 'ALL' ? S.cur[0] : V)) {
+      const d = S.months[m] || { items: [], inc: [] };
+      const incPaid = sum(d.inc.filter(i => i.paid && (i.pCur || i.cur) === c), i => i.pAmt ?? i.amt);
+      const incPend = sum(d.inc.filter(i => !i.paid && i.cur === c), i => i.amt);
+      const inc = r2(incPaid + incPend);
+      const paid = sum(d.items.filter(i => i.paid && i.pCur === c), i => i.pAmt);
+      const debt = sum(d.items.filter(i => !i.paid && i.cur === c), i => i.amt);
+      return { inc, incPaid, incPend, paid, debt, all: r2(paid + debt), bal: r2(inc - paid - debt) };
+    }
+
+    // Disponible real por moneda:
+    // SOLO suma ingresos YA COBRADOS (paid === true), nunca los pendientes
+    // e incluye cambios/transferencias entre monedas (con comisión descontada)
+    function available(c = (V === 'ALL' ? S.cur[0] : V)) {
+      let t = Number(S.init[c] || 0);
+      Object.keys(S.months).filter(m => m <= NOW).forEach(m => {
+        const x = totals(m, c);
+        t += x.incPaid - x.paid;
+      });
+      t -= sum(S.inv.filter(i => i.mv && i.cur === c), i => i.amt);
+      S.debts.filter(d => d.currency === c).forEach(d => {
+        t += sum((d.payments || []).filter(p => p.mv), p => p.amount) * (d.type === 'lend' ? 1 : -1);
+      });
+      (S.transfers || []).forEach(tr => {
+        if (tr.fromCur === c) t -= (Number(tr.fromAmt) || 0) + (Number(tr.fee) || 0);
+        if (tr.toCur === c) t += (Number(tr.toAmt) || 0);
+      });
+      // Ahorros independientes: solo mueven el disponible si se indicó (mv === true)
+      // Depósito: sale de disponible (-). Retiro: regresa a disponible (+)
+      (S.savings || []).filter(s => s.mv && s.cur === c).forEach(s => {
+        t += (s.type === 'out' ? 1 : -1) * (Number(s.amt) || 0);
+      });
+      return r2(t);
+    }
+
+    // Total guardado en la bóveda de ahorros por moneda (separado de gastos)
+    function savedTotal(c = (V === 'ALL' ? S.cur[0] : V)) {
+      return sum((S.savings || []).filter(s => s.cur === c), s => (s.type === 'out' ? -1 : 1) * (Number(s.amt) || 0));
+    }
+
+    // Total ahorrado en el mes indicado (depósitos netos)
+    function savedInMonth(m, c = (V === 'ALL' ? S.cur[0] : V)) {
+      return sum((S.savings || []).filter(s => s.cur === c && (s.date || '').startsWith(m)), s => (s.type === 'out' ? -1 : 1) * (Number(s.amt) || 0));
+    }
+
+    // Comprimir imagen opcional para guardarla en localStorage
+    function compressImage(file, maxW = 800, quality = 0.72) {
+      return new Promise(resolve => {
+        if (!file) return resolve(null);
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(null);
+          img.src = e.target.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Ver comprobante en modal
+    function viewReceipt(title, date, imgData) {
+      const d = $('dlg');
+      d.innerHTML = `<h2 class="mb-2">${esc(title)}</h2>
+        ${date ? `<p class="text-xs mut mb-2">Fecha: ${esc(date)}</p>` : ''}
+        <img src="${imgData}" alt="Comprobante" class="w-full rounded-xl border border-[var(--line)] max-h-[65vh] object-contain bg-black/20">
+        <div class="flex justify-end pt-3"><button type="button" class="btn pri" onclick="$('dlg').close()">Cerrar</button></div>`;
+      if (!d.open) d.showModal();
+    }
+
+    function confirmModal(message, onConfirm, okLabel = 'Confirmar') {
+      modal(message, [], [[okLabel, onConfirm]]);
+    }
+
+    function modal(title, fields, actions) {
+      const d = $('dlg');
+      d.innerHTML = `<h2 class="mb-3">${esc(title)}</h2><form class="space-y-2.5">` +
+        fields.map(([k, l, type, v, opts, optional]) => `
+          <label class="block text-sm mut">${l}
+            ${opts
+              ? `<select name="${k}" class="mt-1">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+              : `<input name="${k}" type="${type}" step="any" class="mt-1" value="${esc(v ?? '')}" ${type === 'number' ? 'inputmode="decimal"' : ''} ${optional ? '' : 'required'}>`
+            }
+          </label>`).join('') +
+        `<div class="flex flex-wrap gap-2 justify-end pt-2">
+          <button type="button" class="btn" id="dlg-cancel">Cancelar</button>
+          ${actions.map((a, i) => `<button class="btn ${i ? 'btn-bad' : 'pri'}" value="${i}" type="submit">${esc(a[0])}</button>`).join('')}
+        </div></form>`;
+      $('dlg-cancel').onclick = () => d.close();
+      d.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        const o = Object.fromEntries(new FormData(e.target));
+        fields.forEach(f => {
+          if (f[2] === 'number') o[f[0]] = Number(o[f[0]]) || 0;
+        });
+        const idx = Number(e.submitter?.value || 0);
+        d.close();
+        actions[idx][1](o);
+      };
+      if (!d.open) d.showModal();
+    }
+
+    function income(id, fixed = false) {
+      const d = month(M);
+      const r = d.inc.find(x => x.id === id);
+      const actions = [['Guardar', o => {
+        if (!r) {
+          if (fixed) {
+            S.incTpl.push({ id: uid(), ...o, from: M });
+            fill(M);
+          } else {
+            d.inc.push({ id: uid(), ...o, paid: false });
+          }
+          save();
+          toast(fixed ? 'Ingreso fijo agregado' : 'Ingreso agregado');
+          return;
+        }
+        const changed = r.tpl && (r.amt !== o.amt || r.cur !== o.cur);
+        Object.assign(r, o);
+        if (!changed) {
+          save();
+          toast('Ingreso actualizado');
+          return;
+        }
+        setTimeout(() => modal(
+          '¿Actualizar solo este mes o también los meses futuros?',
+          [],
+          [
+            ['Solo este mes', () => { save(); toast('Actualizado solo este mes'); }],
+            ['También futuros', () => {
+              const tpl = S.incTpl.find(t => t.id === r.tpl);
+              if (tpl) Object.assign(tpl, o);
+              Object.entries(S.months).forEach(([m, x]) => {
+                if (m > M && m >= NOW) {
+                  x.inc.forEach(i => {
+                    if (i.tpl === r.tpl && !i.paid) Object.assign(i, o);
+                  });
+                }
+              });
+              save();
+              toast('Actualizado para este y futuros meses');
+            }]
+          ]
+        ), 10);
+      }]];
+      if (r) {
+        actions.push(['Eliminar este mes', () => {
+          if (r.tpl) d.delInc.push(r.tpl);
+          d.inc = d.inc.filter(x => x !== r);
+          save();
+          toast('Ingreso eliminado');
+        }]);
+      }
+      modal(r ? 'Editar ingreso' : fixed ? 'Nuevo ingreso fijo' : 'Nuevo ingreso puntual', baseFields(r), actions);
+    }
+
+    function expense(id, fixed = false) {
+      const d = month(M);
+      const r = d.items.find(x => x.id === id);
+      const actions = [['Guardar', o => {
+        if (!r) {
+          if (fixed) {
+            S.tpl.push({ id: uid(), ...o, from: M });
+            fill(M);
+          } else {
+            d.items.push({ id: uid(), ...o, paid: false });
+          }
+          save();
+          toast(fixed ? 'Gasto fijo agregado' : 'Gasto agregado');
+          return;
+        }
+        const changed = r.tpl && (r.amt !== o.amt || r.cur !== o.cur);
+        Object.assign(r, o);
+        if (!changed) {
+          save();
+          toast('Gasto actualizado');
+          return;
+        }
+        setTimeout(() => modal(
+          '¿Actualizar solo este mes o también el monto base para meses futuros?',
+          [],
+          [
+            ['Solo este mes', () => { save(); toast('Actualizado solo este mes'); }],
+            ['También meses futuros', () => {
+              const tpl = S.tpl.find(t => t.id === r.tpl);
+              if (tpl) Object.assign(tpl, o);
+              Object.entries(S.months).forEach(([m, x]) => {
+                if (m > M && m >= NOW) {
+                  x.items.forEach(i => {
+                    if (i.tpl === r.tpl && !i.paid) Object.assign(i, o);
+                  });
+                }
+              });
+              save();
+              toast('Actualizado para este y futuros meses');
+            }]
+          ]
+        ), 10);
+      }]];
+      if (r) {
+        actions.push(['Eliminar este mes', () => {
+          if (r.tpl) d.del.push(r.tpl);
+          d.items = d.items.filter(x => x !== r);
+          save();
+          toast('Gasto eliminado');
+        }]);
+      }
+      modal(
+        r ? 'Editar gasto' : fixed ? 'Nuevo gasto fijo' : 'Nuevo gasto',
+        [...baseFields(r), ['cat', 'Categoría', '', r?.cat || 'Otros', S.cats]],
+        actions
+      );
+    }
+
+    function stopFixed(id) {
+      confirmModal('¿Detener este gasto fijo? Se conserva el historial.', () => {
+        S.tpl = S.tpl.filter(t => t.id !== id);
+        Object.entries(S.months).forEach(([m, x]) => {
+          if (m > NOW) x.items = x.items.filter(i => i.tpl !== id || i.paid);
+        });
+        save();
+        toast('Gasto fijo detenido');
+      }, 'Detener');
+    }
+
+    function stopFixedInc(id) {
+      confirmModal('¿Detener este ingreso fijo? Se conserva el historial.', () => {
+        S.incTpl = S.incTpl.filter(t => t.id !== id);
+        Object.entries(S.months).forEach(([m, x]) => {
+          if (m > NOW) x.inc = x.inc.filter(i => i.tpl !== id || i.paid);
+        });
+        save();
+        toast('Ingreso fijo detenido');
+      }, 'Detener');
+    }
+
+    const debtBy = id => S.debts.find(d => d.id === id);
+    const rest = d => Math.max(0, r2(d.totalAmount - d.paidAmount));
+
+    function debtForm(id) {
+      const d = debtBy(id);
+      const actions = [['Guardar', o => {
+        const entry = {
+          name: o.name,
+          currency: o.cur,
+          totalAmount: o.total,
+          paidAmount: Math.min(o.total, o.paid),
+          type: o.t === 'Me deben' ? 'lend' : 'owe',
+          category: o.category,
+          startDate: o.startDate,
+          dueDate: o.dueDate,
+          notes: o.notes
+        };
+        if (d) Object.assign(d, entry);
+        else S.debts.push({ id: uid(), payments: [], ...entry });
+        save();
+        toast(d ? 'Deuda actualizada' : 'Deuda agregada');
+      }]];
+      if (d) {
+        actions.push(['Eliminar', () => {
+          confirmModal('¿Eliminar esta deuda y sus abonos?', () => {
+            S.debts = S.debts.filter(x => x !== d);
+            save();
+            toast('Deuda eliminada');
+          }, 'Eliminar');
+        }]);
+      }
+      modal(d ? 'Editar deuda' : 'Nueva deuda', [
+        ['t', 'Tipo', '', d?.type === 'owe' ? 'Yo debo' : 'Me deben', ['Me deben', 'Yo debo']],
+        ['name', 'Persona o entidad', 'text', d?.name],
+        ['cur', 'Moneda', '', d?.currency || (V === 'ALL' ? S.cur[0] : V), S.cur],
+        ['total', 'Monto total', 'number', d?.totalAmount],
+        ['paid', 'Ya saldado antes (no toca tu disponible)', 'number', d?.paidAmount || 0],
+        ['startDate', 'Fecha de la deuda', 'date', d?.startDate || TODAY],
+        ['dueDate', 'Fecha límite', 'date', d?.dueDate, null, true],
+        ['category', 'Concepto', 'text', d?.category, null, true],
+        ['notes', 'Notas', 'text', d?.notes, null, true]
+      ], actions);
+    }
+
+    function pay(id, full = false) {
+      const d = debtBy(id);
+      if (!d) return;
+      const left = rest(d);
+      modal(
+        (d.type === 'lend' ? 'Cobro de ' : 'Pago a ') + d.name,
+        [
+          ['amount', `Monto (restan ${fmt(left, d.currency)})`, 'number', full ? left : ''],
+          ['note', 'Nota o referencia', 'text', '', null, true],
+          ['date', 'Fecha', 'date', TODAY]
+        ],
+        [['Registrar', o => {
+          if (o.amount <= 0 || o.amount > left) {
+            toast('El monto debe ser mayor que 0 y no pasar del saldo');
+            return;
+          }
+          d.payments.push({ id: uid(), ...o, mv: true });
+          d.paidAmount = r2(d.paidAmount + o.amount);
+          save();
+          toast(d.type === 'lend' ? 'Cobro registrado' : 'Pago registrado');
+        }]]
+      );
+    }
+
+    const baseFields = r => [
+      ['name', 'Nombre', 'text', r?.name],
+      ['amt', 'Monto', 'number', r?.amt],
+      ['cur', 'Moneda', '', r?.cur || (V === 'ALL' ? S.cur[0] : V), S.cur],
+      ['day', 'Día del mes', 'number', r?.day || new Date().getDate()]
+    ];
+
+    function add() {
+      const options = {
+        'Gasto variable': () => expense(),
+        'Gasto fijo mensual': () => expense(null, true),
+        'Ingreso puntual': () => income(),
+        'Ingreso fijo mensual': () => income(null, true),
+        'Abonar a ahorros': () => savingForm(null, 'in'),
+        'Retirar de ahorros': () => savingForm(null, 'out'),
+        'Cambio entre monedas': () => transferForm(),
+        'Deuda': () => debtForm(),
+        'Inversión S&P 500': () => invest()
+      };
+      const defaultChoice = TAB === 'deudas' ? 'Deuda' : TAB === 'ahorros' ? 'Abonar a ahorros' : 'Gasto variable';
+      modal(
+        '¿Qué quieres agregar?',
+        [['k', 'Tipo de registro', '', defaultChoice, Object.keys(options)]],
+        [['Continuar', o => setTimeout(() => options[o.k](), 10)]]
+      );
+    }
+
+    /* =====================================================================
+       Ahorros (Bóveda independiente) y meta de ahorro mensual
+       ===================================================================== */
+    function savingForm(id, defaultType = 'in') {
+      const r = (S.savings || []).find(x => x.id === id);
+      const isOutInit = r ? r.type === 'out' : defaultType === 'out';
+      const actions = [['Guardar', o => {
+        const type = o.kind === 'Retirar a disponible' ? 'out' : 'in';
+        const amt = r2(Math.abs(o.amt));
+        if (amt <= 0) {
+          toast('El monto debe ser mayor a 0');
+          return;
+        }
+        const entry = {
+          type,
+          amt,
+          cur: o.cur,
+          date: o.date || TODAY,
+          mv: o.mv === 'Sí',
+          note: (o.note || '').trim()
+        };
+        if (r) Object.assign(r, entry);
+        else S.savings.push({ id: uid(), ...entry });
+        save();
+        toast(type === 'out' ? 'Retiro de ahorros registrado' : 'Abono a ahorros registrado');
+      }]];
+      if (r) {
+        actions.push(['Eliminar', () => {
+          S.savings = S.savings.filter(x => x !== r);
+          save();
+          toast('Movimiento de ahorro eliminado');
+        }]);
+      }
+      modal(r ? 'Editar movimiento de ahorro' : (isOutInit ? 'Retirar de ahorros' : 'Abonar a ahorros'), [
+        ['kind', 'Operación', '', isOutInit ? 'Retirar a disponible' : 'Abonar a ahorros', ['Abonar a ahorros', 'Retirar a disponible']],
+        ['amt', 'Monto', 'number', r?.amt ?? ''],
+        ['cur', 'Moneda', '', r?.cur || (V === 'ALL' ? S.cur[0] : V), S.cur],
+        ['date', 'Fecha', 'date', r?.date || TODAY],
+        ['mv', '¿Mover con tu Disponible? (No = saldo previo)', '', r && !r.mv ? 'No' : 'Sí', ['Sí', 'No']],
+        ['note', 'Nota / objetivo (opcional)', 'text', r?.note || '', null, true]
+      ], actions);
+    }
+
+    function setMonthlySaveGoal(cur = (V === 'ALL' ? S.cur[0] : V)) {
+      modal(
+        'Meta de ahorro mensual (' + cur + ')',
+        [['n', '¿Cuánto planeas ahorrar cada mes?', 'number', S.saveGoal[cur] ?? '']],
+        [['Guardar', o => {
+          S.saveGoal[cur] = r2(Math.max(0, o.n));
+          save();
+          toast('Ahorro mensual actualizado en ' + cur);
+        }]]
+      );
+    }
+
+    /* =====================================================================
+       Cambios / Transferencias entre monedas (con comisión opcional)
+       ===================================================================== */
+    function transferForm(id) {
+      const r = (S.transfers || []).find(x => x.id === id);
+      const actions = [['Guardar cambio', o => {
+        const entry = {
+          date: o.date || TODAY,
+          fromCur: o.fromCur,
+          fromAmt: r2(o.fromAmt),
+          fee: r2(o.fee || 0),
+          toCur: o.toCur,
+          toAmt: r2(o.toAmt),
+          note: o.note || ''
+        };
+        if (entry.fromCur === entry.toCur) {
+          toast('Elige dos monedas distintas');
+          return;
+        }
+        if (r) Object.assign(r, entry);
+        else S.transfers.push({ id: uid(), ...entry });
+        save();
+        toast('Cambio registrado');
+      }]];
+      if (r) {
+        actions.push(['Eliminar', () => {
+          S.transfers = S.transfers.filter(x => x !== r);
+          save();
+          toast('Cambio eliminado');
+        }]);
+      }
+      modal(r ? 'Editar cambio de moneda' : 'Cambio entre monedas', [
+        ['fromCur', 'Moneda que entregas', '', r?.fromCur || 'USD', S.cur],
+        ['fromAmt', 'Monto que entregas', 'number', r?.fromAmt ?? ''],
+        ['fee', 'Comisión (en moneda que entregas)', 'number', r?.fee ?? 0, null, true],
+        ['toCur', 'Moneda que recibes', '', r?.toCur || 'USDT', S.cur],
+        ['toAmt', 'Monto neto que recibes', 'number', r?.toAmt ?? ''],
+        ['date', 'Fecha', 'date', r?.date || TODAY],
+        ['note', 'Nota / referencia (opcional)', 'text', r?.note || '', null, true]
+      ], actions);
+    }
+    function toggleIncome(id) {
+      const r = month(M).inc.find(x => x.id === id);
+      if (!r) return;
+      if (r.paid) {
+        r.paid = false;
+        save();
+        toast('Marcado como pendiente por cobrar');
+        return;
+      }
+      const d = $('dlg');
+      d.innerHTML = `<h2 class="mb-3">Cobrar ${esc(r.name)}</h2>
+        <form class="space-y-2.5">
+          <label class="block text-sm mut">Moneda recibida
+            <select name="pCur" class="mt-1">${S.cur.map(o => `<option ${o === r.cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+          </label>
+          <label class="block text-sm mut">Monto real cobrado
+            <input name="pAmt" type="number" step="any" inputmode="decimal" class="mt-1" value="${esc(r.amt)}" required>
+          </label>
+          <label class="block text-sm mut">Fecha del cobro
+            <input name="pDate" type="date" class="mt-1" value="${esc(r.pDate || TODAY)}" required>
+          </label>
+          <label class="block text-sm mut">Comprobante (imagen opcional)
+            <input name="receiptFile" type="file" accept="image/*" class="mt-1 text-xs">
+          </label>
+          <div class="flex flex-wrap gap-2 justify-end pt-2">
+            <button type="button" class="btn" id="dlg-cancel">Cancelar</button>
+            <button class="btn pri" type="submit">Marcar como cobrado</button>
+          </div>
+        </form>`;
+      $('dlg-cancel').onclick = () => d.close();
+      d.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const file = fd.get('receiptFile');
+        const img = (file && file.size > 0) ? await compressImage(file) : (r.receipt || null);
+        r.pCur = fd.get('pCur');
+        r.pAmt = r2(fd.get('pAmt'));
+        r.pDate = fd.get('pDate') || TODAY;
+        r.receipt = img;
+        r.paid = true;
+        d.close();
+        save();
+        toast('¡Cobro sumado a tu disponible!');
+      };
+      if (!d.open) d.showModal();
+    }
+    function togglePaid(id) {
+      const r = month(M).items.find(x => x.id === id);
+      if (!r) return;
+      if (r.paid) {
+        r.paid = false;
+        save();
+        toast('Marcado como pendiente');
+        return;
+      }
+      const d = $('dlg');
+      d.innerHTML = `<h2 class="mb-3">Pagar ${esc(r.name)}</h2>
+        <form class="space-y-2.5">
+          <label class="block text-sm mut">Moneda en la que pagaste
+            <select name="pCur" class="mt-1">${S.cur.map(o => `<option ${o === r.cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+          </label>
+          <label class="block text-sm mut">Monto real pagado
+            <input name="pAmt" type="number" step="any" inputmode="decimal" class="mt-1" value="${esc(r.amt)}" required>
+          </label>
+          <label class="block text-sm mut">Fecha del pago
+            <input name="pDate" type="date" class="mt-1" value="${esc(r.pDate || TODAY)}" required>
+          </label>
+          <label class="block text-sm mut">Comprobante (imagen opcional)
+            <input name="receiptFile" type="file" accept="image/*" class="mt-1 text-xs">
+          </label>
+          <div class="flex flex-wrap gap-2 justify-end pt-2">
+            <button type="button" class="btn" id="dlg-cancel">Cancelar</button>
+            <button class="btn pri" type="submit">Marcar como pagado</button>
+          </div>
+        </form>`;
+      $('dlg-cancel').onclick = () => d.close();
+      d.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const file = fd.get('receiptFile');
+        const img = (file && file.size > 0) ? await compressImage(file) : (r.receipt || null);
+        r.pCur = fd.get('pCur');
+        r.pAmt = r2(fd.get('pAmt'));
+        r.pDate = fd.get('pDate') || TODAY;
+        r.receipt = img;
+        r.paid = true;
+        d.close();
+        save();
+        toast('¡Pago registrado!');
+      };
+      if (!d.open) d.showModal();
+    }
+
+    function history(id) {
+      const d = debtBy(id);
+      if (!d) return;
+      const p = d.payments || [];
+      modal(
+        'Abonos de ' + d.name + (p.length ? '' : ' (ninguno)'),
+        [],
+        p.length ? [['Deshacer último', () => {
+          const last = p.pop();
+          d.paidAmount = Math.max(0, r2(d.paidAmount - last.amount));
+          save();
+          toast('Último abono deshecho');
+        }]] : []
+      );
+      $('dlg').querySelector('form').insertAdjacentHTML(
+        'afterbegin',
+        p.map(x => `<p class="flex justify-between text-sm py-1 border-b border-[var(--line)]"><span>${esc(x.date)} ${esc(x.note)}</span><b>${fmt(x.amount, d.currency)}</b></p>`).join('')
+      );
+    }
+
+    function debtList() {
+      const filterFn = {
+        Pendientes: d => rest(d) > 0,
+        'Me deben': d => d.type === 'lend',
+        'Yo debo': d => d.type === 'owe',
+        Liquidados: d => !rest(d),
+        Todos: () => true
+      }[FILTER] || (() => true);
+
+      const list = S.debts
+        .filter(d => (V === 'ALL' || d.currency === V) && filterFn(d))
+        .filter(d => [d.name, d.category, d.notes, d.currency].join(' ').toLowerCase().includes(Q.toLowerCase()))
+        .sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9'));
+
+      return list.map(d => {
+        const left = rest(d);
+        const days = d.dueDate ? Math.round((new Date(d.dueDate + 'T00:00') - new Date(TODAY + 'T00:00')) / 864e5) : 99;
+        const col = !left ? '' : days < 0 ? 'var(--bad)' : days <= 5 ? 'var(--pend)' : '';
+        return `<div class="card" style="${col ? 'border-color:' + col : ''}">
+          <div class="flex justify-between gap-2">
+            <div>
+              <b>${esc(d.name)}</b>
+              <div class="text-xs mut mt-0.5">${d.type === 'lend' ? 'Me debe' : 'Yo debo'}${d.category ? ', ' + esc(d.category) : ''}<br>Desde ${esc(d.startDate)}${d.dueDate ? ', límite ' + esc(d.dueDate) : ''}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <b class="${d.type === 'lend' ? 'ok' : 'bad'}">${fmt(left, d.currency)}</b>
+              <div class="text-xs mut">de ${fmt(d.totalAmount, d.currency)}</div>
+            </div>
+          </div>
+          <progress class="w-full h-2 my-2.5" max="${d.totalAmount}" value="${d.paidAmount}"></progress>
+          ${d.notes ? `<p class="text-xs mut mb-2">${esc(d.notes)}</p>` : ''}
+          <div class="flex flex-wrap gap-2 text-xs">
+            ${left ? `<button class="btn pri" onclick="pay('${d.id}')">${d.type === 'lend' ? 'Registrar cobro' : 'Registrar pago'}</button><button class="btn" onclick="pay('${d.id}',true)">Saldar 100%</button>` : ''}
+            <button class="btn" onclick="history('${d.id}')">Abonos (${(d.payments || []).length})</button>
+            <button class="btn" onclick="debtForm('${d.id}')">Editar</button>
+          </div>
+        </div>`;
+      }).join('') || '<p class="card text-sm mut text-center py-5">No hay deudas aquí. Toca <b>+</b> para agregar una.</p>';
+    }
+
+    /* =====================================================================
+       Módulo 3: Ahorros & S&P 500
+       ===================================================================== */
+    function setBalance(cur = (V === 'ALL' ? S.cur[0] : V)) {
+      const curr = available(cur);
+      modal(
+        'Saldo real en ' + cur,
+        [['n', '¿Cuánto tienes realmente ahora?', 'number', curr]],
+        [['Guardar', o => {
+          S.init[cur] = r2((Number(S.init[cur]) || 0) + o.n - curr);
+          save();
+          toast('Saldo ajustado en ' + cur);
+        }]]
+      );
+    }
+
+    function invest(id) {
+      const r = S.inv.find(x => x.id === id);
+      const actions = [['Guardar', o => {
+        const entry = { date: o.date, amt: o.amt, cur: o.cur, mv: o.mv === 'Sí' };
+        if (r && S.invVal[r.cur] != null) S.invVal[r.cur] = r2(S.invVal[r.cur] - r.amt);
+        if (S.invVal[entry.cur] != null) S.invVal[entry.cur] = r2(S.invVal[entry.cur] + entry.amt);
+        if (r) Object.assign(r, entry);
+        else S.inv.push({ id: uid(), ...entry });
+        save();
+        toast(r ? 'Aporte actualizado' : 'Aporte registrado');
+      }]];
+      if (r) {
+        actions.push(['Eliminar', () => {
+          if (S.invVal[r.cur] != null) S.invVal[r.cur] = r2(S.invVal[r.cur] - r.amt);
+          S.inv = S.inv.filter(x => x !== r);
+          save();
+          toast('Aporte eliminado');
+        }]);
+      }
+      modal(
+        r ? 'Editar aporte S&P 500' : 'Aporte a S&P 500',
+        [
+          ['amt', 'Monto (negativo si es retiro)', 'number', r?.amt],
+          ['cur', 'Moneda', '', r?.cur || (V === 'ALL' ? S.cur[0] : V), S.cur],
+          ['date', 'Fecha', 'date', r?.date || TODAY],
+          ['mv', '¿Sale de tu disponible? (No = inversión anterior)', '', r && !r.mv ? 'No' : 'Sí', ['Sí', 'No']]
+        ],
+        actions
+      );
+    }
+
+    function setValue(cur = (V === 'ALL' ? S.cur[0] : V)) {
+      modal(
+        'Valor actual S&P 500 (' + cur + ')',
+        [['n', 'Lo que vale hoy según tu bróker', 'number', S.invVal[cur] ?? '']],
+        [['Guardar', o => {
+          S.invVal[cur] = o.n;
+          save();
+          toast('Valor actual actualizado en ' + cur);
+        }]]
+      );
+    }
+
+    /* =====================================================================
+       Módulo 4: Metas y Configuración (Monedas / Categorías)
+       ===================================================================== */
+    function goal() {
+      modal(
+        'Nueva meta de ahorro',
+        [
+          ['name', 'Nombre de la meta', 'text', ''],
+          ['amt', 'Monto objetivo', 'number', ''],
+          ['cur', 'Moneda', '', V === 'ALL' ? S.cur[0] : V, S.cur]
+        ],
+        [['Crear', o => {
+          S.goals.push({ id: uid(), ...o });
+          save();
+          toast('Meta creada');
+        }]]
+      );
+    }
+
+    function newItem(list, title) {
+      modal(title, [['n', 'Nombre', 'text', '']], [['Agregar', ({ n }) => {
+        n = n.trim().replace(/['"\\<>&]/g, '');
+        if (n && !S[list].includes(n)) {
+          S[list].push(n);
+          save();
+          toast('Agregado: ' + n);
+        }
+      }]]);
+    }
+
+    function removeItem(list, i) {
+      const x = S[list][i];
+      if (list === 'cur') {
+        const used = [
+          ...S.tpl,
+          ...S.incTpl,
+          ...S.inv,
+          ...S.goals,
+          ...S.debts,
+          ...Object.values(S.months).flatMap(m => [...m.items, ...m.inc])
+        ].some(r => [r.cur, r.pCur, r.currency].includes(x));
+        if (used || S.init[x] || S.cur.length < 2) {
+          toast('Esa moneda está en uso');
+          return;
+        }
+      }
+      confirmModal('¿Quitar ' + x + '?', () => {
+        S[list].splice(i, 1);
+        save();
+        toast('Eliminado: ' + x);
+      }, 'Quitar');
+    }
+
+    function exportData() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+      a.download = `finanzas-${TODAY}.json`;
+      a.click();
+      toast('Copia exportada');
+    }
+
+    async function importData(f) {
+      if (!f) return;
+      try {
+        const o = JSON.parse(await f.text());
+        if (Array.isArray(o)) {
+          const list = o.filter(d => !String(d.id).startsWith('demo-') && !debtBy(String(d.id).replace(/[^\w-]/g, '')));
+          list.forEach(d => {
+            const c = d.currency === 'BS' ? 'Bs.' : d.currency || 'USD';
+            if (!S.cur.includes(c)) S.cur.push(c);
+            S.debts.push({
+              ...d,
+              id: String(d.id).replace(/[^\w-]/g, ''),
+              type: d.type === 'lend' ? 'lend' : 'owe',
+              currency: c,
+              totalAmount: Number(d.totalAmount) || 0,
+              paidAmount: Number(d.paidAmount) || 0,
+              payments: (d.payments || []).map(p => ({ ...p, amount: Number(p.amount) || 0, mv: false }))
+            });
+          });
+          save();
+          toast(list.length + ' deudas importadas');
+        } else {
+          if (o.v !== 2) throw new Error('Versión inválida');
+          confirmModal('Esto reemplazará todos tus datos actuales. ¿Continuar?', () => {
+            S = o;
+            if (!Array.isArray(S.incTpl)) S.incTpl = [];
+            if (!Array.isArray(S.transfers)) S.transfers = [];
+            if (!Array.isArray(S.savings)) S.savings = [];
+            if (!S.saveGoal || typeof S.saveGoal !== 'object') S.saveGoal = {};
+            save();
+            toast('Copia importada');
+          }, 'Reemplazar');
+        }
+      } catch (e) {
+        toast('El archivo no es una copia válida');
+      }
+    }
+
+    /* =====================================================================
+       Helpers de navegación y renderizado
+       ===================================================================== */
+    const go = n => { M = shift(M, n); render(); };
+    const stat = (l, v, c = '', cur = (V === 'ALL' ? S.cur[0] : V)) => `
+      <div class="card">
+        <div class="text-xs mut">${l}</div>
+        <div class="text-base sm:text-lg font-extrabold mt-0.5 ${c}">${fmt(v, cur)}</div>
+      </div>`;
+    // Devuelve las monedas a mostrar según el selector superior ("Todas" o una sola)
+    const activeCurrencies = () => (V === 'ALL' ? S.cur : [V]);
+    // Tarjeta de métrica que muestra valores por separado para cada moneda en vista global
+    const statMulti = (label, fn, colorFn = () => '') => {
+      if (V !== 'ALL') {
+        const val = fn(V);
+        return stat(label, val, colorFn(val), V);
+      }
+      const rows = S.cur
+        .map(c => ({ c, val: fn(c) }))
+        .filter(x => x.val !== 0);
+      const list = rows.length ? rows : [{ c: S.cur[0], val: 0 }];
+      return `<div class="card">
+        <div class="text-xs mut">${label}</div>
+        <div class="mt-0.5 space-y-0.5">
+          ${list.map(({ c, val }) => `<div class="text-sm sm:text-base font-extrabold ${colorFn(val)}">${fmt(val, c)}</div>`).join('')}
+        </div>
+      </div>`;
+    };
+    const sectionHead = (t, label, fn) => `
+      <div class="flex justify-between items-center pt-1">
+        <h2>${t}</h2>
+        <button class="btn text-xs" onclick="${fn}">${label}</button>
+      </div>`;
+
+    function rowItem(r, isInc = false) {
+      let borderCol = '';
+      let note = 'Día ' + r.day;
+      if (!r.paid) {
+        const [y, m] = M.split('-');
+        const maxDay = new Date(Number(y), Number(m), 0).getDate();
+        const due = new Date(Number(y), Number(m) - 1, Math.min(Number(r.day) || 1, maxDay));
+        const todayMidnight = new Date().setHours(0, 0, 0, 0);
+        const daysLeft = Math.round((due - todayMidnight) / 864e5);
+        if (daysLeft < 0) {
+          borderCol = 'var(--bad)';
+          note += isInc ? ' · Pendiente' : ' · Vencido';
+        } else if (daysLeft <= 5) {
+          borderCol = 'var(--pend)';
+          note += isInc ? ' · Próximo a cobrar' : ' · Vence pronto';
+        }
+      }
+      const actionBtn = isInc
+        ? `<button class="btn text-xs mt-1 ${r.paid ? 'ok' : ''}" onclick="toggleIncome('${r.id}')">${r.paid ? '✓ Cobrado' : 'Marcar como cobrado'}</button>`
+        : `<button class="btn text-xs mt-1 ${r.paid ? 'ok' : ''}" onclick="togglePaid('${r.id}')">${r.paid ? '✓ Pagado' : 'Marcar como pagado'}</button>`;
+      const receiptBtn = r.receipt
+        ? `<button class="btn text-xs mt-1" onclick="const x=month('${M}').${isInc ? 'inc' : 'items'}.find(i=>i.id==='${r.id}');if(x)viewReceipt('${esc(r.name)}','${esc(r.pDate || '')}',x.receipt)">📎 Ver</button>`
+        : '';
+
+      return `<div class="card flex gap-3 items-center" style="${borderCol ? 'border-color:' + borderCol : ''}">
+        <button class="flex-1 text-left" onclick="${isInc ? 'income' : 'expense'}('${r.id}')">
+          <b class="text-sm sm:text-base">${esc(r.name)}</b>
+          <div class="text-xs mut mt-0.5">
+            ${isInc ? (r.tpl ? 'Fijo' : 'Puntual') + ' · ' : esc(r.cat) + ' · ' + (r.tpl ? 'Fijo' : 'Variable') + ' · '}${note}
+            ${r.paid && r.pDate ? ` · ${isInc ? 'Cobrado' : 'Pagado'} el ${esc(r.pDate)}` : ''}
+          </div>
+        </button>
+        <div class="text-right shrink-0">
+          <b class="text-sm sm:text-base">${fmt(r.amt, r.cur)}</b>
+          ${r.paid && (r.pCur !== r.cur || r.pAmt !== r.amt) ? `<div class="text-xs mut">${isInc ? 'cobrado' : 'pagado'} ${fmt(r.pAmt, r.pCur)}</div>` : ''}
+          <div class="flex gap-1 justify-end flex-wrap">${receiptBtn}${actionBtn}</div>
+        </div>
+      </div>`;
+    }
+
+    const VIEWS = {
+      mes() {
+        const d = month(M);
+        const list = activeCurrencies();
+        const isAll = V === 'ALL';
+
+        const debtCardHtml = isAll
+          ? (() => {
+              const rows = list.map(c => ({ c, t: totals(M, c) })).filter(x => x.t.all > 0 || x.t.debt > 0 || x.t.inc > 0);
+              const show = rows.length ? rows : [{ c: S.cur[0], t: totals(M, S.cur[0]) }];
+              return `<section class="card">
+                <div class="text-sm mut mb-1">Te falta por pagar este mes (por moneda)</div>
+                <div class="space-y-1.5">
+                  ${show.map(({ c, t }) => {
+                    const p = t.all ? Math.round((t.paid / t.all) * 100) : 0;
+                    return `<div>
+                      <div class="flex justify-between items-baseline">
+                        <span class="text-xl sm:text-2xl font-extrabold pend">${fmt(t.debt, c)}</span>
+                        <span class="text-xs mut">${p}% pagado</span>
+                      </div>
+                      <progress class="w-full h-2.5 mt-1" max="100" value="${p}"></progress>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </section>`;
+            })()
+          : (() => {
+              const t = totals(M, V);
+              const p = t.all ? Math.round((t.paid / t.all) * 100) : 0;
+              return `<section class="card">
+                <div class="text-sm mut">Te falta por pagar este mes</div>
+                <div class="text-3xl font-extrabold pend mt-0.5">${fmt(t.debt, V)}</div>
+                <progress class="w-full h-3 mt-3" max="100" value="${p}"></progress>
+                <div class="text-xs mut mt-1">${p}% pagado · ${t.all ? 100 - p : 0}% pendiente</div>
+              </section>`;
+            })();
+
+        const items = d.items
+          .filter(i => isAll || i.cur === V || (i.paid && i.pCur === V))
+          .sort((a, b) => Number(a.paid) - Number(b.paid) || Number(a.day) - Number(b.day));
+        const inc = d.inc
+          .filter(i => isAll || i.cur === V || (i.paid && i.pCur === V))
+          .sort((a, b) => Number(a.paid) - Number(b.paid) || Number(a.day) - Number(b.day));
+
+        return `
+          ${debtCardHtml}
+          <div class="grid grid-cols-2 gap-2.5">
+            ${statMulti('Gasto total', c => totals(M, c).all)}
+            ${statMulti('Ya pagado', c => totals(M, c).paid, () => 'ok')}
+            ${statMulti('Ingresos cobrados', c => totals(M, c).incPaid, () => 'ok')}
+            ${statMulti('Por cobrar', c => totals(M, c).incPend, () => 'pend')}
+            ${statMulti('Balance proyectado', c => totals(M, c).bal, v => v < 0 ? 'bad' : 'ok')}
+          </div>
+          <h2>Gastos (${isAll ? 'Todas las monedas' : esc(V)})</h2>
+          <div class="space-y-2">${items.map(r => rowItem(r, false)).join('') || '<p class="card text-sm mut text-center py-5">Sin gastos registrados. Toca <b>+</b> para agregar.</p>'}</div>
+          <h2>Ingresos (${isAll ? 'Todas las monedas' : esc(V)})</h2>
+          <div class="space-y-2">${inc.map(r => rowItem(r, true)).join('') || '<p class="card text-sm mut text-center py-5">Sin ingresos registrados. Toca <b>+</b> para registrar tu cobro.</p>'}</div>
+        `;
+      },
+
+      deudas() {
+        const open = (type, c) => sum(S.debts.filter(d => d.currency === c && d.type === type), rest);
+        return `
+          <div class="grid grid-cols-3 gap-2">
+            ${statMulti('Me deben', c => open('lend', c), () => 'ok')}
+            ${statMulti('Yo debo', c => open('owe', c), () => 'bad')}
+            ${statMulti('Neto', c => r2(open('lend', c) - open('owe', c)), v => v < 0 ? 'bad' : v > 0 ? 'ok' : '')}
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input placeholder="Buscar persona, motivo o moneda..." value="${esc(Q)}" oninput="Q=this.value;$('debt-list').innerHTML=debtList()" class="flex-1">
+            <select class="sm:!w-40" onchange="FILTER=this.value;render()">
+              ${['Pendientes', 'Me deben', 'Yo debo', 'Liquidados', 'Todos'].map(x => `<option ${x === FILTER ? 'selected' : ''}>${x}</option>`).join('')}
+            </select>
+          </div>
+          <div id="debt-list" class="space-y-2.5">${debtList()}</div>
+        `;
+      },
+
+      ahorros() {
+        const isAll = V === 'ALL';
+        const showCors = activeCurrencies();
+        const mine = S.inv
+          .filter(i => isAll || i.cur === V)
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        const transfers = (S.transfers || [])
+          .filter(tr => isAll || tr.fromCur === V || tr.toCur === V)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        const savingsList = (S.savings || [])
+          .filter(s => isAll || s.cur === V)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        // Comparación por moneda: Disponible vs. En Ahorros vs. Total combinado
+        const balanceCards = showCors.map(c => {
+          const disp = available(c);
+          const sav = savedTotal(c);
+          const total = r2(disp + sav);
+          const goalM = Number(S.saveGoal[c] || 0);
+          const savMonth = savedInMonth(M, c);
+          const pct = goalM > 0 ? Math.min(100, Math.round((Math.max(0, savMonth) / goalM) * 100)) : 0;
+
+          return `<div class="card space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-sm font-extrabold">${esc(c)}</span>
+              <div class="flex gap-1.5">
+                <button class="btn text-xs !py-1 !px-2" onclick="setBalance('${esc(c)}')">Ajustar</button>
+                <button class="btn text-xs !py-1 !px-2" onclick="setMonthlySaveGoal('${esc(c)}')">Meta mensual</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center pt-1">
+              <div class="p-2 rounded-lg" style="background: var(--bg)">
+                <div class="text-[11px] mut">Disponible</div>
+                <div class="text-xs sm:text-sm font-extrabold ${disp < 0 ? 'bad' : ''}">${fmt(disp, c)}</div>
+              </div>
+              <div class="p-2 rounded-lg" style="background: var(--bg)">
+                <div class="text-[11px] mut">En ahorros</div>
+                <div class="text-xs sm:text-sm font-extrabold ok">${fmt(sav, c)}</div>
+              </div>
+              <div class="p-2 rounded-lg" style="background: var(--bg)">
+                <div class="text-[11px] mut">Total</div>
+                <div class="text-xs sm:text-sm font-extrabold">${fmt(total, c)}</div>
+              </div>
+            </div>
+            ${goalM > 0 ? `
+              <div class="pt-1">
+                <div class="flex justify-between text-xs mut mb-1">
+                  <span>Ahorrado en ${esc(M)}: <b class="ok">${fmt(savMonth, c)}</b></span>
+                  <span>Meta: ${fmt(goalM, c)} (${pct}%)</span>
+                </div>
+                <progress class="w-full h-2" max="100" value="${pct}"></progress>
+              </div>
+            ` : `<p class="text-[11px] mut">Sin meta de ahorro mensual en ${esc(c)}. Pulsa <b>Meta mensual</b> para fijarla.</p>`}
+          </div>`;
+        }).join('');
+
+        // Resumen S&P 500
+        const invSummary = isAll
+          ? (() => {
+              const rows = showCors.map(c => {
+                const inv = sum(S.inv.filter(i => i.cur === c), i => i.amt);
+                const val = S.invVal[c];
+                return { c, inv, val, gain: val == null ? null : r2(val - inv) };
+              }).filter(x => x.inv !== 0 || x.val != null);
+              if (!rows.length) {
+                return '<p class="card text-sm mut text-center py-4">Sin aportes al S&P 500 todavía.</p>';
+              }
+              return rows.map(x => `<div class="card space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-sm">${esc(x.c)}</span>
+                  <button class="btn text-xs !py-1 !px-2" onclick="setValue('${esc(x.c)}')">Actualizar valor</button>
+                </div>
+                <div class="flex justify-between text-xs mut">
+                  <span>Invertido: <b class="text-[var(--txt)]">${fmt(x.inv, x.c)}</b></span>
+                  <span>Actual: <b class="text-[var(--txt)]">${x.val == null ? '—' : fmt(x.val, x.c)}</b></span>
+                </div>
+                ${x.gain == null ? '' : `<div class="text-xs font-bold ${x.gain < 0 ? 'bad' : 'ok'}">${x.gain < 0 ? 'Pérdida' : 'Ganancia'}: ${fmt(x.gain, x.c)}${x.inv > 0 ? ` (${r2((x.gain / x.inv) * 100)}%)` : ''}</div>`}
+              </div>`).join('');
+            })()
+          : (() => {
+              const inv = sum(mine, i => i.amt);
+              const val = S.invVal[V];
+              const gain = val == null ? null : r2(val - inv);
+              return `<div class="grid grid-cols-2 gap-2">
+                ${stat('Invertido', inv, '', V)}
+                ${val == null ? '<div class="card mut text-xs flex items-center justify-center">Sin valor actual</div>' : stat('Valor actual', val, '', V)}
+              </div>
+              ${gain == null ? '' : `<p class="text-sm font-bold ${gain < 0 ? 'bad' : 'ok'}">${gain < 0 ? 'Pérdida' : 'Ganancia'}: ${fmt(gain, V)}${inv > 0 ? ` (${r2((gain / inv) * 100)}%)` : ''}</p>`}`;
+            })();
+
+        return `
+          ${sectionHead('Disponible vs. Ahorros', '+ Abonar ahorro', "savingForm(null,'in')")}
+          <p class="text-xs mut">Los gastos <b>solo</b> se descuentan de tu <b>Disponible</b>. Tus <b>Ahorros</b> están protegidos hasta que hagas un retiro hacia disponible.</p>
+          <div class="space-y-2.5">${balanceCards}</div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn pri text-xs" onclick="savingForm(null,'in')">+ Abonar a ahorros</button>
+            <button class="btn text-xs" onclick="savingForm(null,'out')">↩ Retirar a disponible</button>
+          </div>
+
+          ${sectionHead('Movimientos de Ahorro', '+ Nuevo', "savingForm(null,'in')")}
+          <div class="space-y-2">
+            ${savingsList.map(s => `<button class="card w-full flex justify-between items-center text-left" onclick="savingForm('${s.id}')">
+              <div>
+                <b class="text-sm">${s.type === 'out' ? 'Retiro a disponible' : 'Abono a ahorros'}</b>
+                <div class="text-xs mut">${esc(s.date)}${s.note ? ' · ' + esc(s.note) : ''}${s.mv ? '' : ' · Saldo previo'}</div>
+              </div>
+              <b class="text-sm ${s.type === 'out' ? 'bad' : 'ok'}">${s.type === 'out' ? '-' : '+'}${fmt(s.amt, s.cur)}</b>
+            </button>`).join('') || '<p class="card text-sm mut text-center py-4">Aún no hay movimientos de ahorro.</p>'}
+          </div>
+
+          ${sectionHead('S&P 500', isAll ? '+ Aporte' : 'Actualizar valor', isAll ? 'invest()' : `setValue('${esc(V)}')`)}
+          <div class="space-y-2">${invSummary}</div>
+          <div class="space-y-2">
+            ${mine.map(i => `<button class="card w-full flex justify-between items-center text-left" onclick="invest('${i.id}')">
+              <span class="text-sm">${esc(i.date)}</span>
+              <b class="text-sm">${fmt(i.amt, i.cur)}</b>
+            </button>`).join('')}
+          </div>
+          <button class="btn pri text-xs" onclick="invest()">+ Agregar aporte S&amp;P 500</button>
+
+          ${sectionHead('Cambios entre monedas', '+ Nuevo cambio', 'transferForm()')}
+          <div class="space-y-2">
+            ${transfers.map(tr => `<button class="card w-full flex justify-between items-center text-left" onclick="transferForm('${tr.id}')">
+              <div>
+                <b class="text-sm">${esc(tr.fromCur)} → ${esc(tr.toCur)}</b>
+                <div class="text-xs mut">${esc(tr.date)}${tr.fee ? ' · Comisión: ' + fmt(tr.fee, tr.fromCur) : ''}${tr.note ? ' · ' + esc(tr.note) : ''}</div>
+              </div>
+              <div class="text-right text-xs">
+                <div class="bad">-${fmt(tr.fromAmt, tr.fromCur)}</div>
+                <div class="ok font-bold">+${fmt(tr.toAmt, tr.toCur)}</div>
+              </div>
+            </button>`).join('') || '<p class="card text-sm mut text-center py-4">Sin cambios entre monedas registrados.</p>'}
+          </div>
+        `;
+      },
+
+      proy() {
+        const isAll = V === 'ALL';
+        const showCors = activeCurrencies();
+        const usedCur = isAll ? S.cur[0] : V;
+
+        const calcAvg = c => {
+          const used = Object.keys(S.months).filter(m => m <= NOW && totals(m, c).inc > 0);
+          const closed = used.filter(m => m < NOW);
+          const set = closed.length ? closed : used;
+          const avg = k => r2(sum(set, m => totals(m, c)[k]) / (set.length || 1));
+          const inc = avg('inc');
+          const exp = avg('all');
+          const sav = r2(inc - exp);
+          return { inc, exp, sav };
+        };
+
+        const goalPace = c => {
+          const g = Number(S.saveGoal[c] || 0);
+          return g > 0 ? g : calcAvg(c).sav;
+        };
+
+        const projCards = showCors.map(c => {
+          const a = calcAvg(c);
+          const step = r2((Number(S.saveGoal[c] || 0) > 0 ? Number(S.saveGoal[c]) : a.sav) + ADJ);
+          const have = r2(available(c) + savedTotal(c));
+          const hasActivity = a.inc > 0 || a.exp > 0 || have !== 0 || Number(S.saveGoal[c] || 0) > 0;
+          if (isAll && !hasActivity && c !== S.cur[0]) return '';
+          return `<div class="card space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-extrabold text-sm">${esc(c)}</span>
+              <span class="text-xs mut">Base actual (Disp. + Ahorros): <b class="text-[var(--txt)]">${fmt(have, c)}</b></span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              ${stat('Ingreso prom.', a.inc, '', c)}
+              ${stat('Gasto prom.', a.exp, '', c)}
+              ${stat(Number(S.saveGoal[c] || 0) > 0 ? 'Meta ahorro/mes' : 'Ahorro prom.', step - ADJ, (step - ADJ) < 0 ? 'bad' : 'ok', c)}
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              ${[3, 6, 12].map(n => stat('En ' + n + ' meses', r2(have + step * n), (have + step * n) < 0 ? 'bad' : 'ok', c)).join('')}
+            </div>
+          </div>`;
+        }).join('');
+
+        return `
+          <label class="card block text-sm mut">Simular ajuste mensual (±)
+            <input type="number" step="any" inputmode="decimal" class="mt-1" value="${ADJ}" onchange="ADJ=Number(this.value)||0;render()">
+          </label>
+          <div class="space-y-2.5">${projCards}</div>
+
+          ${sectionHead('Metas (¿cuánto tardaré?)', '+ Nueva meta', 'goal()')}
+          <div class="space-y-2">
+            ${S.goals.filter(g => isAll || g.cur === V).map(g => {
+              const saved = r2(available(g.cur) + savedTotal(g.cur));
+              const left = r2(g.amt - saved);
+              const pace = r2(goalPace(g.cur) + ADJ);
+              const msg = left <= 0
+                ? '¡Ya te alcanza!'
+                : pace > 0
+                  ? 'En ' + Math.ceil(left / pace) + ' mes(es) aprox.'
+                  : 'Sin ahorro mensual en ' + esc(g.cur);
+              return `<div class="card flex justify-between items-center gap-2">
+                <div>
+                  <b class="text-sm">${esc(g.name)}</b>
+                  <div class="text-xs mut">${fmt(g.amt, g.cur)} · ${msg}</div>
+                  ${left > 0 ? `<div class="text-[11px] mut">Faltan ${fmt(left, g.cur)} (ritmo: ${fmt(Math.max(0, pace), g.cur)}/mes)</div>` : ''}
+                </div>
+                <button class="btn text-xs" onclick="S.goals=S.goals.filter(x=>x.id!=='${g.id}');save();toast('Meta eliminada')">Eliminar</button>
+              </div>`;
+            }).join('') || '<p class="card text-sm mut text-center py-4">Sin metas todavía. Agrega una para saber en cuántos meses la alcanzas.</p>'}
+          </div>
+
+          <div class="card">
+            <h2 class="mb-2">Gastos por categoría (${esc(usedCur)})</h2>
+            <div class="h-56 flex items-center justify-center"><canvas id="c1"></canvas></div>
+          </div>
+          <div class="card">
+            <h2 class="mb-2">Últimos 6 meses (${esc(usedCur)})</h2>
+            <div class="h-56"><canvas id="c2"></canvas></div>
+          </div>
+        `;
+      },
+
+      ajustes() {
+        const chips = list => S[list].map((x, i) => `<button class="btn mt-2 mr-2 text-xs" onclick="removeItem('${list}',${i})">${esc(x)} ✕</button>`).join('');
+        return `
+          <div class="card">
+            <h2>Monedas</h2>
+            <div class="mb-2">${chips('cur')}</div>
+            <button class="btn pri text-xs" onclick="newItem('cur','Nueva moneda')">+ Agregar moneda</button>
+          </div>
+          <div class="card">
+            <h2>Categorías</h2>
+            <div class="mb-2">${chips('cats')}</div>
+            <button class="btn pri text-xs" onclick="newItem('cats','Nueva categoría')">+ Agregar categoría</button>
+          </div>
+          <div class="card">
+            <h2>Gastos fijos (toca para detener)</h2>
+            ${S.tpl.map(t => `<button class="btn mt-2 mr-2 text-xs" onclick="stopFixed('${t.id}')">${esc(t.name)}: ${fmt(t.amt, t.cur)} ✕</button>`).join('') || '<p class="text-xs mut mt-1">Ninguno todavía.</p>'}
+          </div>
+          <div class="card">
+            <h2>Ingresos fijos (toca para detener)</h2>
+            ${S.incTpl.map(t => `<button class="btn mt-2 mr-2 text-xs" onclick="stopFixedInc('${t.id}')">${esc(t.name)}: ${fmt(t.amt, t.cur)} ✕</button>`).join('') || '<p class="text-xs mut mt-1">Ninguno todavía.</p>'}
+          </div>
+          <div class="card space-y-2">
+            <h2>Copia de seguridad</h2>
+            <button class="btn text-xs" onclick="exportData()">Exportar JSON</button>
+            <label class="block text-xs mut">Importar (copia nueva o respaldo de deudas anterior)
+              <input type="file" accept=".json" class="mt-1 text-xs" onchange="importData(this.files[0])">
+            </label>
+          </div>
+        `;
+      }
+    };
+
+    function drawCharts() {
+      const c1 = $('c1');
+      const c2 = $('c2');
+      if (!c1 || !c2 || typeof Chart === 'undefined') return;
+      const usedCur = V === 'ALL' ? S.cur[0] : V;
+      Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--mut');
+
+      const by = {};
+      month(M).items.forEach(i => {
+        const c = i.paid ? i.pCur : i.cur;
+        if (c === usedCur) by[i.cat] = r2((by[i.cat] || 0) + (i.paid ? i.pAmt : i.amt));
+      });
+      charts.push(new Chart(c1, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(by),
+          datasets: [{
+            data: Object.values(by),
+            borderWidth: 0,
+            backgroundColor: ['#4fd1a5', '#f2b84b', '#f0706a', '#6aa8f0', '#b28bef', '#e884b5', '#8fcf5f', '#8aa0a6']
+          }]
+        },
+        options: { maintainAspectRatio: false }
+      }));
+
+      const ms = [-5, -4, -3, -2, -1, 0].map(n => shift(M, n));
+      const ts = ms.map(m => totals(m, usedCur));
+      charts.push(new Chart(c2, {
+        type: 'bar',
+        data: {
+          labels: ms,
+          datasets: [
+            ['Ingresos', 'inc', '#6aa8f0'],
+            ['Gastos', 'all', '#f2b84b'],
+            ['Ahorro', 'bal', '#4fd1a5']
+          ].map(([label, k, color]) => ({
+            label,
+            backgroundColor: color,
+            data: ts.map(x => x[k])
+          }))
+        },
+        options: { maintainAspectRatio: false }
+      }));
+    }
+
+    function render() {
+      document.documentElement.classList.toggle('light', S.light);
+      if (V !== 'ALL' && !S.cur.includes(V)) V = 'ALL';
+      $('month').value = M;
+      fill(M);
+      $('view').innerHTML = `<option value="ALL" ${V === 'ALL' ? 'selected' : ''}>Todas</option>` +
+        S.cur.map(c => `<option value="${esc(c)}" ${c === V ? 'selected' : ''}>${esc(c)}</option>`).join('');
+      $('nav').innerHTML = [
+        ['mes', 'Mes'],
+        ['deudas', 'Deudas'],
+        ['ahorros', 'Ahorros'],
+        ['proy', 'Proyección'],
+        ['ajustes', 'Ajustes']
+      ].map(([k, l]) => `<button class="btn !px-2.5 ${TAB === k ? 'pri' : ''}" onclick="TAB='${k}';render()">${l}</button>`).join('');
+      charts.forEach(c => c.destroy());
+      charts = [];
+      if (VIEWS[TAB]) $('app').innerHTML = VIEWS[TAB]();
+      if (TAB === 'proy') drawCharts();
+    }
+
+    // Inicializar al cargar
+    save();
+  </script>
+</body>
+</html>
