@@ -160,6 +160,12 @@
       </div>
     </div>
   </div>
+  <script>
+    // Evita el parpadeo del login al recargar si ya había una sesión activa
+    if (localStorage.getItem('cuadran_has_session') === '1') {
+      document.getElementById('authScreen').classList.add('hidden');
+    }
+  </script>
 
   <!-- Cabecera superior con marca, selector de mes, moneda activa y botón de tema -->
   <header class="max-w-3xl mx-auto px-4 flex flex-wrap gap-2 items-center" style="padding-top: calc(1rem + env(safe-area-inset-top))">
@@ -447,6 +453,7 @@
       activeUid = null;
       cloudLoaded = false;
       S = blank();
+      try { localStorage.removeItem('cuadran_has_session'); } catch (e) {}
       if ($('authForm')) $('authForm').reset();
       if ($('authEmail')) $('authEmail').value = '';
       if ($('authPass')) $('authPass').value = '';
@@ -464,6 +471,7 @@
     window.onCloudUserReady = (user) => {
       activeUid = user.uid;
       cloudLoaded = false;
+      try { localStorage.setItem('cuadran_has_session', '1'); } catch (e) {}
       $('userBadge').textContent = user.email || 'Sincronizado';
       $('logoutBtn').classList.remove('hidden');
       $('authScreen').classList.add('hidden');
@@ -472,6 +480,7 @@
     window.onCloudUserSignedOut = () => {
       activeUid = null;
       cloudLoaded = false;
+      try { localStorage.removeItem('cuadran_has_session'); } catch (e) {}
       if ($('authForm')) $('authForm').reset();
       if ($('authEmail')) $('authEmail').value = '';
       if ($('authPass')) $('authPass').value = '';
