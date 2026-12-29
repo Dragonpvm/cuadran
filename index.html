@@ -356,17 +356,49 @@
 
     async function handleAuthSubmit(e) {
       e.preventDefault();
-      const email = $('authEmail').value.trim();
+      const email = $('authEmail').value.trim().toLowerCase();
       const pass = $('authPass').value;
       $('authError').classList.add('hidden');
 
       if (!window.cloudAuth?.isReady()) {
-        // Si no hay nube activa en el preview, simulamos sesión local con ese correo
-        activeUid = 'local_' + email.toLowerCase();
+        // Control de cuentas en modo local (evita duplicados y separa datos por correo)
+        let accounts = {};
+        try {
+          accounts = JSON.parse(localStorage.getItem('cuadran_local_accounts')) || {};
+        } catch (err) {
+          accounts = {};
+        }
+
+        if (authMode === 'register') {
+          if (accounts[email]) {
+            showAuthError('Ya existe una cuenta registrada con ese correo.');
+            return;
+          }
+          accounts[email] = { pass };
+          localStorage.setItem('cuadran_local_accounts', JSON.stringify(accounts));
+          S = blank();
+          toast('Cuenta creada correctamente');
+        } else {
+          if (!accounts[email] || accounts[email].pass !== pass) {
+            showAuthError('Correo o contraseña incorrectos.');
+            return;
+          }
+          let saved = null;
+          try {
+            saved = JSON.parse(localStorage.getItem(KEY + '.' + email));
+          } catch (err) {
+            saved = null;
+          }
+          S = (saved && saved.v === 2) ? saved : blank();
+          toast('Sesión iniciada como ' + email);
+        }
+
+        activeUid = 'local_' + email;
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (err) {}
         $('userBadge').textContent = email;
         $('logoutBtn').classList.remove('hidden');
         $('authScreen').classList.add('hidden');
-        toast('Sesión local iniciada como ' + email);
+        render();
         return;
       }
 
@@ -380,7 +412,13 @@
           toast('Cuenta creada correctamente');
         }
       } catch (err) {
-        showAuthError(err?.message || 'Error al autenticar');
+        if (err?.code === 'auth/email-already-in-use') {
+          showAuthError('Ya existe una cuenta registrada con ese correo.');
+        } else if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
+          showAuthError('Correo o contraseña incorrectos.');
+        } else {
+          showAuthError(err?.message || 'Error al autenticar');
+        }
       } finally {
         $('authSubmitBtn').disabled = false;
       }
@@ -398,9 +436,18 @@
         await window.cloudAuth.logout();
       }
       activeUid = null;
+      S = blank();
+      if ($('authForm')) $('authForm').reset();
+      if ($('authEmail')) $('authEmail').value = '';
+      if ($('authPass')) $('authPass').value = '';
+      if ($('authError')) {
+        $('authError').textContent = '';
+        $('authError').classList.add('hidden');
+      }
       $('userBadge').textContent = 'Modo local';
       $('logoutBtn').classList.add('hidden');
       $('authScreen').classList.remove('hidden');
+      render();
       toast('Sesión cerrada');
     }
 
@@ -413,6 +460,10 @@
 
     window.onCloudUserSignedOut = () => {
       activeUid = null;
+      if ($('authForm')) $('authForm').reset();
+      if ($('authEmail')) $('authEmail').value = '';
+      if ($('authPass')) $('authPass').value = '';
+      if ($('authError')) $('authError').classList.add('hidden');
       $('authScreen').classList.remove('hidden');
       $('logoutBtn').classList.add('hidden');
     };
@@ -493,6 +544,9 @@
       }
       try {
         localStorage.setItem(KEY, JSON.stringify(S));
+        if (activeUid && String(activeUid).startsWith('local_')) {
+          localStorage.setItem(KEY + '.' + String(activeUid).slice(6), JSON.stringify(S));
+        }
       } catch (e) {
         toast('No se pudo guardar en este dispositivo');
       }
