@@ -345,6 +345,7 @@
     let FILTER = 'Pendientes';
     let Q = '';
     let ADJ = 0;
+    let SUP_SAVE = 0; // Suposición extra de ahorro mensual en Proyección
     let charts = [];
     let toastTimer = null;
     let authMode = 'login';
@@ -1624,6 +1625,9 @@
           return g > 0 ? g : calcAvg(c).sav;
         };
 
+        const simBase = r2(available(usedCur) + savedTotal(usedCur));
+        const simMonthly = r2(Math.max(0, Number(SUP_SAVE) || 0));
+
         const projCards = showCors.map(c => {
           const a = calcAvg(c);
           const step = r2((Number(S.saveGoal[c] || 0) > 0 ? Number(S.saveGoal[c]) : a.sav) + ADJ);
@@ -1650,6 +1654,25 @@
           <label class="card block text-sm mut">Simular ajuste mensual (±)
             <input type="number" step="any" inputmode="decimal" class="mt-1" value="${ADJ}" onchange="ADJ=Number(this.value)||0;render()">
           </label>
+          <div class="card space-y-2.5" style="border-color: var(--ok)">
+            <div class="flex justify-between items-center gap-2">
+              <h2>Suposición de ahorro mensual</h2>
+              <span class="text-xs mut">${esc(usedCur)}</span>
+            </div>
+            <p class="text-xs mut">Prueba un monto hipotético para ver cuánto acumularías si ahorras esa cantidad cada mes (no modifica tus datos reales).</p>
+            <input type="number" step="any" min="0" inputmode="decimal" placeholder="Ej: 150" value="${simMonthly || ''}" onchange="SUP_SAVE=Math.max(0,Number(this.value)||0);render()">
+            ${simMonthly > 0 ? `
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                ${[3, 6, 12, 24].map(n => `
+                  <div class="p-2 rounded-lg text-center" style="background: var(--bg)">
+                    <div class="text-[11px] mut">En ${n} meses</div>
+                    <div class="text-xs sm:text-sm font-extrabold ok">${fmt(r2(simBase + simMonthly * n), usedCur)}</div>
+                    <div class="text-[10px] mut">+${fmt(r2(simMonthly * n), usedCur)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<p class="text-xs mut">Escribe un monto mayor a 0 para ver la proyección en 3, 6, 12 y 24 meses.</p>`}
+          </div>
           <div class="space-y-2.5">${projCards}</div>
 
           ${sectionHead('Metas (¿cuánto tardaré?)', '+ Nueva meta', 'goal()')}
@@ -1663,10 +1686,13 @@
                 : pace > 0
                   ? 'En ' + Math.ceil(left / pace) + ' mes(es) aprox.'
                   : 'Sin ahorro mensual en ' + esc(g.cur);
+              const supMsg = (left > 0 && simMonthly > 0 && g.cur === usedCur)
+                ? ` · Con suposición: ${Math.ceil(left / simMonthly)} mes(es)`
+                : '';
               return `<div class="card flex justify-between items-center gap-2">
                 <div>
                   <b class="text-sm">${esc(g.name)}</b>
-                  <div class="text-xs mut">${fmt(g.amt, g.cur)} · ${msg}</div>
+                  <div class="text-xs mut">${fmt(g.amt, g.cur)} · ${msg}${supMsg}</div>
                   ${left > 0 ? `<div class="text-[11px] mut">Faltan ${fmt(left, g.cur)} (ritmo: ${fmt(Math.max(0, pace), g.cur)}/mes)</div>` : ''}
                 </div>
                 <button class="btn text-xs" onclick="S.goals=S.goals.filter(x=>x.id!=='${g.id}');save();toast('Meta eliminada')">Eliminar</button>
